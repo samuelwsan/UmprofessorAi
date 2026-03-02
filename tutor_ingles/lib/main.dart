@@ -73,45 +73,32 @@ class _TutorPageState extends State<TutorPage> {
     html.window.speechSynthesis.speak(utterance);
   }
 
-  // Envia pra IA corrigir usando Groq
+  // Envia pra IA corrigir usando seu próprio Backend Python em FastAPI
   Future<void> corrigirFrase() async {
     if (suaFala.isEmpty) return;
-
-    // TODO: Adicionar a chave da API real aqui
-    const String apiKey = 'SUA_GROQ_API_KEY';
-
-    final prompt = """
-Frase correta: "$fraseParaRepetir"
-Usuário disse: "$suaFala"
-
-Corrija pronúncia, gramática e vocabulário. Responda curto:
-- O que ele errou
-- Correção
-- Fale o correto devagar
-""";
 
     setState(() {
       correcao = "Analisando com IA...";
     });
 
     try {
+      // Endereço do seu Backend Python local
+      final String backendUrl = 'http://127.0.0.1:8000/api/corrigir';
+      
       final response = await http.post(
-        Uri.parse('https://api.groq.com/openai/v1/chat/completions'),
+        Uri.parse(backendUrl),
         headers: {
-          'Authorization': 'Bearer $apiKey',
           'Content-Type': 'application/json',
         },
         body: jsonEncode({
-          'model': 'llama3-8b-8192', 
-          'messages': [{'role': 'user', 'content': prompt}],
-          'max_tokens': 150,
-          'temperature': 0.7,
+          'frase_correta': fraseParaRepetir,
+          'sua_fala': suaFala,
         }),
       );
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
-        final respostaIA = data['choices'][0]['message']['content'];
+        final respostaIA = data['correcao'];
 
         setState(() {
           correcao = respostaIA;
@@ -120,12 +107,12 @@ Corrija pronúncia, gramática e vocabulário. Responda curto:
         falar(respostaIA); 
       } else {
         setState(() {
-          correcao = "Erro na IA: ${response.statusCode}\n${response.body}";
+          correcao = "Erro no servidor local: ${response.statusCode} - Verifique se a chave do Gemini está no .env do backend.";
         });
       }
     } catch (e) {
       setState(() {
-        correcao = "Erro de conexão: $e";
+        correcao = "Erro de conexão: $e \n\nO servidor backend está rodando? Faça 'uvicorn main:app' na pasta backend.";
       });
     }
   }
